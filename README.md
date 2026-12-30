@@ -1,410 +1,219 @@
 # Veeam VBR v13 MCP Server
 
+**한국어** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
 ![Veeam](https://img.shields.io/badge/Veeam-VBR_v13-00B336?style=for-the-badge&logo=veeam)
-![MCP](https://img.shields.io/badge/Model_Context_Protocol-SDK_1.29-blue?style=for-the-badge)
-![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6?style=for-the-badge&logo=typescript)
-![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=nodedotjs)
+![MCP](https://img.shields.io/badge/MCP-2026--07--28-blue?style=for-the-badge)
+![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs)
 
-Veeam Backup & Replication v13의 공식 REST API(1.3-rev1)를 활용하여 AI 에이전트(Claude Desktop, Cursor 등)가 Veeam 인프라를 직접 제어하고 모니터링할 수 있도록 해주는 **MCP(Model Context Protocol) 서버**입니다.
+Claude, Codex, Antigravity 같은 AI 클라이언트에서 Veeam Backup & Replication v13을 조회하고 제어하는 표준 [MCP](https://modelcontextprotocol.io) 서버입니다. Veeam 공식 REST API(1.3-rev1)를 328개 도구로 제공합니다.
 
-swagger.json 기준 **39개 태그, 404개 API Operations** 중 의미 있는 **328개의 MCP Tools**를 완전 모듈화하여 구현하였습니다.
+- **표준 규격**: 공식 TypeScript SDK v2 기반. MCP 2026-07-28과 기존 2025년 규격 클라이언트를 함께 지원
+- **두 가지 전송 방식**: `stdio`(기본, 같은 PC에서 사용)와 Streamable HTTP(원격 접속)
+- **안전 표시**: 모든 도구에 읽기 전용·파괴적 작업 여부를 표기해 클라이언트가 승인 여부를 판단하는 데 활용
+- **Veeam 인증 자동 처리**: OAuth2 토큰 발급과 갱신, 401 응답 시 재인증
 
----
+## 요구사항
 
-## 📋 목차
+- Node.js 20+
+- Veeam Backup & Replication v13 (서버를 실행하는 PC에서 REST API 포트 `9419/TCP`에 접근 가능해야 합니다)
 
-- [주요 기능](#-주요-기능)
-- [요구사항](#-요구사항)
-- [패키지 의존성](#-패키지-의존성)
-- [설치 및 빌드](#-설치-및-빌드)
-- [환경 변수 설정](#-환경-변수-설정)
-- [실행 방법 - stdio 모드](#-실행-방법---stdio-모드)
-- [실행 방법 - Streamable HTTP 모드 (Dify 연동)](#-실행-방법---streamable-http-모드-dify-연동)
-- [지원되는 도구 카테고리](#-지원되는-도구-카테고리-총-328-tools)
-- [프로젝트 구조](#-프로젝트-구조)
-- [프롬프트 활용 예시](#-프롬프트-활용-예시)
-- [라이선스](#-라이선스)
-
----
-
-## 🌟 주요 기능
-
-- **328개 MCP Tools**: Veeam REST API의 거의 모든 기능 포괄
-- **듀얼 전송 모드**: `stdio` (Claude Desktop/Cursor) + `streamable-http` (Dify/원격 에이전트)
-- **MCP 2025-03-26 최신 스펙 준수**: Streamable HTTP 전송 방식 구현 (Dify 완전 호환)
-- **스마트 OAuth2 인증**: 자동 토큰 발급, 만료 전 갱신, 401 시 자동 재인증
-- **완전 모듈화**: 13개 파일로 기능별 분리 → 유지보수 및 확장 용이
-- **Stateful/Stateless 선택**: 세션 상태 유지(기본) 또는 상태 비저장 모드 선택 가능
-
----
-
-## 📦 요구사항
-
-| 항목 | 버전 | 비고 |
-|------|------|------|
-| **Node.js** | v18 이상 | `node -v`로 확인 |
-| **npm** | v9 이상 | Node.js에 포함 |
-| **Veeam B&R** | v13 | REST API 포트 `9419` 접근 필요 |
-| **네트워크** | - | Veeam 서버의 `9419` 포트에 TCP 접근 가능해야 함 |
-
----
-
-## 📚 패키지 의존성
-
-### 런타임 의존성 (`dependencies`)
-
-| 패키지 | 버전 | 용도 |
-|--------|------|------|
-| `@modelcontextprotocol/sdk` | ^1.29.0 | MCP 서버 프레임워크 (stdio/SSE 전송 계층 포함) |
-| `axios` | ^1.15.1 | Veeam REST API HTTP 클라이언트 |
-| `express` | ^5.2.1 | SSE(HTTP) 모드 웹서버 |
-| `dotenv` | ^17.4.2 | `.env` 파일에서 환경변수 로드 |
-| `zod` | ^4.3.6 | MCP Tool 파라미터 스키마 검증 |
-| `body-parser` | ^2.2.2 | Express 요청 본문 파싱 |
-
-### 개발 의존성 (`devDependencies`)
-
-| 패키지 | 버전 | 용도 |
-|--------|------|------|
-| `typescript` | ^6.0.3 | TypeScript 컴파일러 |
-| `tsx` | ^4.23.18 | TypeScript 직접 실행 (개발 모드) |
-| `@types/node` | ^25.6.0 | Node.js 타입 정의 |
-| `@types/express` | ^5.0.6 | Express 타입 정의 |
-| `@types/body-parser` | ^1.19.6 | body-parser 타입 정의 |
-
----
-
-## 🚀 설치 및 빌드
+## 설치
 
 ```bash
-# 1. 리포지토리 클론
-git clone https://github.com/<your-username>/veeam-mcp-13.git
+git clone https://github.com/kid-boy/veeam-mcp-13.git
 cd veeam-mcp-13
-
-# 2. 의존성 설치
-npm install
-
-# 3. TypeScript 빌드 (build/ 디렉토리에 JS 출력)
+npm ci
 npm run build
+cp .env.example .env    # Windows: copy .env.example .env
 ```
 
-> **개발 모드**: 빌드 없이 TypeScript를 직접 실행하려면 `npm run dev`를 사용하세요.
-
----
-
-## ⚙️ 환경 변수 설정
-
-프로젝트 루트에 `.env` 파일을 생성합니다. `.env.example`을 복사하여 수정하세요.
-
-```bash
-cp .env.example .env
-```
+프로젝트 폴더의 `.env`에 Veeam 접속 정보를 입력합니다. 접속 정보를 이 파일에만 두면 클라이언트 설정 파일마다 비밀번호를 적지 않아도 됩니다.
 
 ```env
-# ─── Veeam 서버 접속 정보 ─────────────────────────────────
-VEEAM_SERVER=https://192.168.1.100
-VEEAM_PORT=9419
-VEEAM_USERNAME=Administrator
-VEEAM_PASSWORD=YourPasswordHere
-
-# ─── TLS 설정 ────────────────────────────────────────────
-# 자체 서명 인증서를 사용하는 경우 PEM 파일 경로 지정
+VEEAM_SERVER=https://vbr.example.com
+VEEAM_USERNAME=<계정>
+VEEAM_PASSWORD=<비밀번호>
 VEEAM_CA_CERT=/path/to/veeam-ca.pem
+```
 
-# ─── MCP 전송 모드 ───────────────────────────────────────
-# stdio            : Claude Desktop, Cursor 등 로컬 AI 클라이언트용
-# streamable-http  : Dify, 원격 AI 에이전트용 (MCP 2025-03-26 스펙)
+> `VEEAM_CA_CERT`는 VBR이 자체 서명 인증서를 쓸 때 필요합니다. `VEEAM_SERVER`는 인증서에 등록된 이름과 일치해야 합니다. 공인 인증서를 쓰면 이 줄을 삭제합니다.
+
+## AI 클라이언트 연결
+
+아래 방법은 클라이언트가 서버를 직접 실행하는 `stdio` 방식입니다. `/path/to/veeam-mcp-13`은 실제 설치 폴더의 **절대 경로**로 바꿉니다(Windows 예: `C:\veeam-mcp-13\build\index.js`).
+
+`MCP_TRANSPORT_MODE=stdio`를 함께 지정하면 `.env`가 HTTP 모드로 설정되어 있어도 stdio로 실행됩니다.
+
+### Claude Code
+
+```bash
+claude mcp add --scope user --env MCP_TRANSPORT_MODE=stdio --transport stdio veeam-vbr -- node /path/to/veeam-mcp-13/build/index.js
+```
+
+`claude mcp list` 또는 Claude Code 안에서 `/mcp`로 연결 상태를 확인합니다. ([공식 문서](https://code.claude.com/docs/en/mcp))
+
+### Claude Desktop
+
+**Settings > Developer > Edit Config**로 설정 파일을 열어 아래 내용을 추가합니다.
+
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "veeam-vbr": {
+      "command": "node",
+      "args": ["C:\\veeam-mcp-13\\build\\index.js"],
+      "env": { "MCP_TRANSPORT_MODE": "stdio" }
+    }
+  }
+}
+```
+
+저장한 뒤 Claude Desktop을 완전히 종료하고 다시 실행합니다. ([공식 문서](https://modelcontextprotocol.io/docs/2025-11-25/develop/connect-local-servers))
+
+### Codex
+
+```bash
+codex mcp add veeam-vbr --env MCP_TRANSPORT_MODE=stdio -- node /path/to/veeam-mcp-13/build/index.js
+```
+
+또는 `~/.codex/config.toml`에 직접 작성합니다.
+
+```toml
+[mcp_servers.veeam-vbr]
+command = "node"
+args = ["/path/to/veeam-mcp-13/build/index.js"]
+default_tools_approval_mode = "writes"
+# enabled_tools = ["GetAllJobs", "GetAllJobsStates", "GetAllRepositoriesStates"]
+
+[mcp_servers.veeam-vbr.env]
+MCP_TRANSPORT_MODE = "stdio"
+```
+
+`default_tools_approval_mode = "writes"`는 읽기 전용이 아닌 도구를 실행할 때 승인을 요청합니다. `enabled_tools`로 필요한 도구만 노출할 수 있습니다. `codex mcp list` 또는 Codex 안에서 `/mcp`로 확인합니다. ([공식 문서](https://developers.openai.com/codex/mcp))
+
+### Google Antigravity (`agy`)
+
+```bash
+agy mcp add -e MCP_TRANSPORT_MODE=stdio veeam-vbr -- node /path/to/veeam-mcp-13/build/index.js
+```
+
+또는 `~/.gemini/config/mcp_config.json`(전체 프로젝트)이나 `<workspace>/.agents/mcp_config.json`(해당 작업 폴더)에 직접 작성합니다.
+
+```json
+{
+  "mcpServers": {
+    "veeam-vbr": {
+      "command": "node",
+      "args": ["/path/to/veeam-mcp-13/build/index.js"],
+      "env": { "MCP_TRANSPORT_MODE": "stdio" }
+    }
+  }
+}
+```
+
+`agy mcp list` 또는 CLI 안에서 `/mcp`로 확인합니다. 필요한 도구만 쓰려면 `enabledTools`를 지정합니다. ([공식 문서](https://antigravity.google/docs/cli/mcp))
+
+### 그 외 클라이언트
+
+Cursor 등 `mcpServers` 형식을 쓰는 클라이언트는 위 Claude Desktop의 JSON을 해당 설정 파일(Cursor는 `.cursor/mcp.json`)에 사용합니다.
+
+## 원격 접속 (Streamable HTTP)
+
+여러 PC에서 한 서버를 함께 쓸 때만 사용합니다. `.env`를 다음과 같이 설정하고 실행합니다.
+
+```env
 MCP_TRANSPORT_MODE=streamable-http
-
-# ─── HTTP 포트 (streamable-http 모드 전용) ───────────────
-MCP_HTTP_PORT=3000
 MCP_HTTP_HOST=127.0.0.1
+MCP_HTTP_PORT=3000
 MCP_AUTH_TOKEN=<32자 이상의 임의 문자열>
 ```
 
-| 변수 | 필수 | 기본값 | 설명 |
-|------|------|--------|------|
-| `VEEAM_SERVER` | ✅ | `https://localhost` | Veeam 서버 주소 (https 필수) |
-| `VEEAM_PORT` | - | `9419` | REST API 포트 |
-| `VEEAM_USERNAME` | ✅ | - | Veeam 관리자 계정 |
-| `VEEAM_PASSWORD` | ✅ | - | Veeam 관리자 비밀번호 |
-| `VEEAM_CA_CERT` | - | - | 신뢰할 인증서(PEM) 경로. 자체 서명 인증서 사용 시 지정 |
-| `VEEAM_TLS_INSECURE` | - | `false` | `true`=Veeam 연결의 인증서 검증 생략 (랩 환경 전용) |
-| `MCP_TRANSPORT_MODE` | - | `stdio` | `stdio` 또는 `streamable-http` |
-| `MCP_HTTP_PORT` | - | `3000` | HTTP 모드 포트 |
-| `MCP_HTTP_HOST` | - | `127.0.0.1` | HTTP 모드 바인드 주소. 원격 접속이 필요할 때만 변경 |
-| `MCP_AUTH_TOKEN` | HTTP 모드 ✅ | - | `/mcp` 호출용 Bearer 토큰 (32자 이상). 없으면 HTTP 모드가 시작되지 않음 |
-| `MCP_ALLOWED_ORIGINS` | - | - | 허용할 브라우저 Origin 목록 (쉼표 구분, `*` 불가) |
-
-### 보안 설정
-
-이 서버의 모든 도구는 `VEEAM_USERNAME` 계정의 권한으로 실행됩니다. `/mcp`를 호출할 수 있는 사용자는 해당 계정과 같은 권한을 갖습니다.
-
-- **토큰 생성**: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-- **계정 권한**: 관리자 계정 대신 필요한 역할만 부여한 전용 계정 사용을 권장합니다.
-- **네트워크**: `MCP_HTTP_HOST`를 `0.0.0.0`으로 변경하는 경우 방화벽으로 접속 IP를 제한하세요. 이 서버는 평문 HTTP로 동작하므로, 신뢰할 수 없는 구간에서는 앞단에 TLS 리버스 프록시를 두세요.
-- **인증서**: `VEEAM_CA_CERT`를 사용할 때 `VEEAM_SERVER`는 인증서에 등록된 이름과 일치해야 합니다.
-
-> **기존 버전에서 업그레이드하는 경우**: HTTP 모드는 `MCP_AUTH_TOKEN` 설정이 필수이며, 기본 바인드 주소가 `0.0.0.0`에서 `127.0.0.1`로 변경되었습니다. 원격 Dify에서 접속하려면 `MCP_HTTP_HOST`를 지정하고 Dify에 `Authorization` 헤더를 등록하세요. `NODE_TLS_REJECT_UNAUTHORIZED=0`은 계속 동작하지만 프로세스 전체의 검증을 끄므로 `VEEAM_CA_CERT`로 전환을 권장합니다.
-
----
-
-## 🖥️ 실행 방법 - stdio 모드
-
-**stdio 모드**는 AI 클라이언트(Claude Desktop, Cursor 등)가 MCP 서버 프로세스를 직접 자식 프로세스로 실행하고, **표준 입출력(stdin/stdout)**을 통해 JSON-RPC 메시지를 주고받는 방식입니다.
-
-### Claude Desktop 연동
-
-`claude_desktop_config.json` 파일 위치:
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-
-```json
-{
-  "mcpServers": {
-    "veeam-vbr": {
-      "command": "node",
-      "args": ["E:\\veeam-mcp-self\\build\\index.js"],
-      "env": {
-        "VEEAM_SERVER": "https://192.168.1.100",
-        "VEEAM_PORT": "9419",
-        "VEEAM_USERNAME": "Administrator",
-        "VEEAM_PASSWORD": "YourPassword",
-        "VEEAM_CA_CERT": "E:\\certs\\veeam-ca.pem"
-      }
-    }
-  }
-}
-```
-
-> ⚠️ `args`의 경로는 빌드된 `build/index.js`의 **절대 경로**로 지정해야 합니다.
-
-### Cursor 에디터 연동
-
-`.cursor/mcp.json` 파일:
-
-```json
-{
-  "mcpServers": {
-    "veeam-vbr": {
-      "command": "node",
-      "args": ["E:\\veeam-mcp-self\\build\\index.js"],
-      "env": {
-        "VEEAM_SERVER": "https://192.168.1.100",
-        "VEEAM_PORT": "9419",
-        "VEEAM_USERNAME": "Administrator",
-        "VEEAM_PASSWORD": "YourPassword",
-        "VEEAM_CA_CERT": "E:\\certs\\veeam-ca.pem"
-      }
-    }
-  }
-}
-```
-
-### 수동 테스트 (터미널)
-
-stdio 모드에서는 프로세스가 대화형으로 stdin을 읽기 때문에 직접 테스트하기 어렵습니다. MCP Inspector를 사용하세요:
-
 ```bash
-# MCP Inspector 설치 및 실행
-npx @modelcontextprotocol/inspector node build/index.js
-```
-
-브라우저에서 `http://localhost:5173`으로 접속하면 등록된 328개의 도구를 확인하고 직접 호출할 수 있습니다.
-
----
-
-## 🌐 실행 방법 - Streamable HTTP 모드 (Dify 연동)
-
-> **⚠️ 중요**: 기존 구버전 `HTTP+SSE` 방식(`/sse`, `/messages` 분리 엔드포인트)은 **MCP 2024-11-05 기준 Deprecated**되었습니다.  
-> Dify 및 최신 MCP 클라이언트는 **MCP 2025-03-26 Streamable HTTP** 스펙을 사용합니다.  
-> 이 서버는 최신 스펙을 완전히 구현한 **단일 `/mcp` 엔드포인트**를 제공합니다.
-
-### 서버 실행
-
-```bash
-# 방법 1: .env 파일에 MCP_TRANSPORT_MODE=streamable-http 설정 후
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # 토큰 생성
 npm start
-
-# 방법 2: 환경변수 인라인 지정 (Linux/Mac)
-MCP_AUTH_TOKEN=<토큰> MCP_TRANSPORT_MODE=streamable-http MCP_HTTP_PORT=3000 npm start
-
-# 방법 3: PowerShell (Windows)
-$env:MCP_TRANSPORT_MODE="streamable-http"; $env:MCP_HTTP_PORT="3000"; npm start
-
-# 방법 4: 개발 모드 (빌드 없이 직접 실행)
-$env:MCP_TRANSPORT_MODE="streamable-http"; npm run dev
+curl http://127.0.0.1:3000/health                                          # {"status":"ok"}
 ```
 
-### 서버 실행 시 출력 예시
+다른 PC에서 접속하려면 `MCP_HTTP_HOST`를 서버 IP로 변경하고, 방화벽으로 접속 IP를 제한한 뒤 앞단에 TLS 리버스 프록시를 둡니다. 이 서버 자체는 평문 HTTP로 동작합니다. 엔드포인트는 `POST /mcp`입니다.
 
-```
-[MCP] Loaded 328 tools from 328 unique names.
-[MCP] Streamable HTTP server listening on http://127.0.0.1:3000
-[MCP]   MCP endpoint : /mcp (Authorization: Bearer <MCP_AUTH_TOKEN>)
-[MCP]   Health       : /health
-```
+| 클라이언트 | 등록 방법 |
+|---|---|
+| Claude Code | `claude mcp add --scope user --transport http veeam-vbr https://mcp.example.com/mcp --header "Authorization: Bearer <token>"` |
+| Codex | `codex mcp add veeam-vbr --url https://mcp.example.com/mcp --bearer-token-env-var VEEAM_MCP_TOKEN` |
+| Antigravity | `agy mcp add --type http -H "Authorization: Bearer <token>" veeam-vbr https://mcp.example.com/mcp` |
+| Claude Desktop | 위의 `stdio` 방식을 권장합니다. 원격 커넥터는 고정 토큰용 **Request headers** 기능(베타, 일부 조직에만 제공)이 필요합니다. |
 
-### HTTP 엔드포인트
+Codex는 실행 환경의 `VEEAM_MCP_TOKEN` 환경 변수에서 토큰을 읽습니다.
 
-| Method | Path | 헤더 | 설명 |
-|--------|------|------|------|
-| `POST` | `/mcp` | `Authorization: Bearer <토큰>`, `Content-Type: application/json` | 메인 JSON-RPC 채널 (초기화 + 도구 호출) |
-| `GET` | `/health` | - | 서버 상태 및 가동 확인 |
+## 환경 변수
 
-### Dify에서 연동하기
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `VEEAM_SERVER` | `https://localhost` | Veeam 서버 주소. `https://` 필수 |
+| `VEEAM_PORT` | `9419` | REST API 포트 |
+| `VEEAM_USERNAME`, `VEEAM_PASSWORD` | - | 필수. Veeam 접속 계정 |
+| `VEEAM_CA_CERT` | - | 신뢰할 인증서(PEM) 경로. 자체 서명 인증서 사용 시 지정 |
+| `VEEAM_TLS_INSECURE` | `false` | `true`이면 Veeam 연결의 인증서 검증을 생략. 테스트 환경 전용 |
+| `MCP_TRANSPORT_MODE` | `stdio` | `stdio` 또는 `streamable-http`. 그 외 값이면 서버가 시작되지 않음 |
+| `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | `127.0.0.1`, `3000` | HTTP 모드의 바인드 주소와 포트 |
+| `MCP_AUTH_TOKEN` | - | HTTP 모드 필수. 32자 이상의 Bearer 토큰 |
+| `MCP_ALLOWED_ORIGINS` | - | HTTP 모드에서 허용할 브라우저 Origin(쉼표 구분, `*` 불가) |
 
-1. Dify **도구 관리** → **MCP 서버 추가** 클릭
-2. MCP 서버 URL 입력:
-   ```
-   http://<your-server-ip>:3000/mcp
-   ```
-3. **Custom headers**에 `Authorization` / `Bearer <MCP_AUTH_TOKEN>` 추가
-4. **저장** 후 도구 목록에서 Veeam 도구 확인
+## 보안
 
-> **Docker 환경 주의사항**: Dify와 이 서버가 모두 Docker로 실행 중이라면,  
-> `localhost` 대신 **Docker 네트워크 내 호스트 IP** 또는 컨테이너 이름을 사용하세요.
+- 모든 도구는 `VEEAM_USERNAME` 계정의 권한으로 실행됩니다. 관리자 계정 대신 필요한 역할만 부여한 전용 계정을 사용합니다.
+- 삭제, 장애조치, 복원, 자격 증명 변경 도구도 포함되어 있습니다. 클라이언트에서 쓰기 도구의 자동 승인을 켜지 않는 것을 권장합니다.
+- 안전 표시는 클라이언트를 위한 참고 정보이며 실행을 차단하지 않습니다. 실제 제한은 Veeam 계정 권한으로 설정합니다.
+- `.env`와 토큰을 저장소에 커밋하거나 대화창에 붙여 넣지 않습니다.
 
-### Claude Desktop에서 Streamable HTTP 모드 연동
+## 도구 (328개)
 
-```json
-{
-  "mcpServers": {
-    "veeam-vbr-remote": {
-      "url": "http://192.168.1.200:3000/mcp",
-      "headers": { "Authorization": "Bearer <MCP_AUTH_TOKEN>" }
-    }
-  }
-}
-```
+| 모듈 | 설명 | 도구 수 |
+|---|---|---|
+| `service` | 서버 시간, 인증서, 서버 정보, 서비스 | 5 |
+| `license` | 라이선스 설치·갱신, 소켓·인스턴스·용량 관리 | 16 |
+| `credentials` | 표준 계정과 클라우드(AWS·Azure·GCP) 계정 | 23 |
+| `encryption` | 암호화 비밀번호, KMS 서버 | 13 |
+| `generalOptions` | 이메일·알림, 트래픽 규칙, 구성 백업, 배포 | 22 |
+| `security` | 보안 분석기, 멀웨어 감지, 사용자·역할, 전역 제외 | 35 |
+| `inventory` | VMware·Hyper-V 인벤토리, 클라우드·Entra ID 탐색 | 23 |
+| `infrastructure` | 관리 서버, 저장소, SOBR, 프록시, 마운트 서버, WAN 가속기 | 46 |
+| `jobs` | 백업·복제·복사 작업 관리와 시작·중지·재시도 | 15 |
+| `backups` | 백업, 백업 개체, 복원 지점 | 17 |
+| `sessions` | 세션·태스크 세션 조회, 로그, 중지 | 8 |
+| `restore` | 즉시 복구, VM 복원, 파일 수준 복원, Entra ID 복원 | 46 |
+| `operations` | 장애조치·원복, 복제본, 에이전트, 자동화 가져오기·내보내기 | 59 |
 
-### 서버 상태 확인
+도구가 많아 전체 목록이 모델 컨텍스트를 많이 차지할 수 있습니다. 클라이언트의 도구 필터(Codex `enabled_tools`, Antigravity `enabledTools`)로 필요한 도구만 켜는 것을 권장합니다.
+
+## 사용 예시
+
+- "최근 24시간 내 실패한 백업 작업이 있는지 알려줘"
+- "저장소별 남은 용량을 표로 정리해줘"
+- "WebServer01 VM의 최신 복원 지점을 찾아줘"
+- "DailyBackup 작업을 지금 실행하고 결과를 확인해줘"
+
+## 이전 버전에서 업그레이드
+
+- Node.js 20 이상이 필요합니다. `.env`를 백업하고 `git pull`, `npm ci`, `npm run build`를 실행한 뒤 클라이언트 또는 서버를 재시작합니다. 재시작하는 동안 MCP 연결이 잠시 끊깁니다.
+- `.env`는 실행 위치와 관계없이 프로젝트 폴더에서만 읽습니다. 다른 폴더에 두었다면 옮겨야 합니다.
+- `MCP_TRANSPORT_MODE`에 `stdio`, `streamable-http` 외의 값을 쓰면 시작되지 않습니다. 정의되지 않은 도구 인자는 오류로 처리됩니다.
+- 롤백: `git checkout 53aad59` 후 `npm ci`와 `npm run build`를 다시 실행합니다.
+
+## 개발
 
 ```bash
-curl http://localhost:3000/health
+npm run dev                                              # 빌드 없이 실행
+npm test                                                 # 테스트(모의 Veeam 서버 사용)
+npx @modelcontextprotocol/inspector node build/index.js  # MCP Inspector로 도구 확인
 ```
 
-응답:
-```json
-{ "status": "ok" }
-```
+## 라이선스
 
----
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt)
 
-## 🔧 stdio vs Streamable HTTP 비교
-
-| 항목 | stdio 모드 | Streamable HTTP 모드 |
-|------|-----------|---------------------|
-| **실행 주체** | AI 클라이언트가 자식 프로세스로 실행 | 독립 서버로 미리 실행 |
-| **통신 방식** | stdin/stdout (표준 입출력) | HTTP POST `/mcp` |
-| **MCP 스펙** | 최신 (stdio는 스펙 무관) | MCP 2025-03-26 Streamable HTTP |
-| **네트워크** | 로컬 전용 | 원격 접속 가능 |
-| **다중 클라이언트** | 1:1 (한 클라이언트만) | N:M (여러 클라이언트 동시) |
-| **Dify 연동** | ❌ 불가 | ✅ 가능 (`/mcp` URL 입력) |
-| **설정 난이도** | 쉬움 (JSON 설정만) | 서버 실행 + URL 지정 |
-| **적합한 상황** | 개인 PC Claude Desktop/Cursor | Dify, 팀 공유, 원격 배포 |
-| **환경변수** | `MCP_TRANSPORT_MODE=stdio` (기본값) | `MCP_TRANSPORT_MODE=streamable-http` |
-
----
-
-## 🛠️ 지원되는 도구 카테고리 (총 328 Tools)
-
-| # | 모듈 파일 | 주요 기능 | 도구 수 |
-|---|----------|----------|--------|
-| 1 | `service.ts` | 서버 시간, 인증서, 서버 정보, 서비스 조회 | 5 |
-| 2 | `license.ts` | 라이선스 설치/갱신, 소켓/인스턴스/용량 관리 | 16 |
-| 3 | `credentials.ts` | 표준 계정 + 클라우드(AWS/Azure/GCP) 계정 CRUD | 23 |
-| 4 | `encryption.ts` | 암호화 비밀번호, KMS 서버 관리 | 13 |
-| 5 | `generalOptions.ts` | 이메일/알림 설정, 트래픽 규칙, 구성 백업, 배포 | 22 |
-| 6 | `security.ts` | 보안 분석기, 멀웨어 감지, 사용자/역할, 전역 제외 | 35 |
-| 7 | `inventory.ts` | VMware/HyperV 인벤토리, 클라우드/Entra ID 브라우저 | 23 |
-| 8 | `infrastructure.ts` | 관리 서버, 저장소, SOBR, 프록시, 마운트 서버, WAN | 46 |
-| 9 | `jobs.ts` | 백업/복제/복사 작업 CRUD, Start/Stop/Retry | 15 |
-| 10 | `backups.ts` | 백업 데이터셋, 백업 개체, 복원 포인트 | 17 |
-| 11 | `sessions.ts` | 세션/태스크 세션 조회, 로그, 중지 | 8 |
-| 12 | `restore.ts` | IR(VMware/HyperV/Azure), VM 복원, FLR, Entra ID | 46 |
-| 13 | `operations.ts` | 장애조치/원복, 복제본, 에이전트, 자동화 Import/Export | 59 |
-
----
-
-## 📁 프로젝트 구조
-
-```
-veeam-mcp-self/
-├── src/
-│   ├── index.ts              # 진입점 (stdio / Streamable HTTP 모드 분기)
-│   ├── config.ts             # 환경변수 로드 및 보안 설정 검증
-│   ├── httpServer.ts         # HTTP 전송 (인증, Origin 검사)
-│   ├── server.ts             # McpServer 인스턴스 + 동적 Tool 등록
-│   ├── veeamClient.ts        # Axios 클라이언트 + OAuth2 자동 갱신
-│   ├── types/
-│   │   └── index.ts          # 공통 타입 (ToolDefinition, ok/err 헬퍼)
-│   └── tools/
-│       ├── index.ts          # 모든 모듈 통합 (328개 도구 배열)
-│       ├── service.ts        # Service & Services
-│       ├── license.ts        # License
-│       ├── credentials.ts    # Credentials & Cloud Credentials
-│       ├── encryption.ts     # Encryption & KMS
-│       ├── generalOptions.ts # General Options, Traffic, Config Backup
-│       ├── security.ts       # Security, Malware, Users, Exclusions
-│       ├── inventory.ts      # Inventory Browser, Cloud Browser
-│       ├── infrastructure.ts # Servers, Repos, Proxies, Mount, WAN
-│       ├── jobs.ts           # Jobs
-│       ├── backups.ts        # Backups, Objects, Restore Points
-│       ├── sessions.ts       # Sessions, Task Sessions
-│       ├── restore.ts        # All Restore Operations
-│       └── operations.ts     # Failover, Failback, Agents, Automation
-├── build/                    # TypeScript 컴파일 출력 (git 제외)
-├── .env.example              # 환경변수 템플릿
-├── .gitignore
-├── package.json
-├── tsconfig.json
-└── README.md
-```
-
----
-
-## 💬 프롬프트 활용 예시
-
-이 MCP를 연결한 AI 비서에게 자연어로 명령할 수 있습니다:
-
-### 모니터링
-```
-"최근 24시간 내 실패한 백업 작업이 있는지 알려줘"
-"저장소의 남은 용량을 확인해줘"
-"현재 실행 중인 작업 상태를 알려줘"
-```
-
-### 작업 제어
-```
-"DailyBackup 작업을 지금 즉시 실행해줘"
-"Job ID xxxx-xxxx 를 비활성화해줘"
-```
-
-### 복원
-```
-"VM 'WebServer01'의 최신 복원 포인트를 찾아줘"
-"해당 복원 포인트로 Instant Recovery를 시작해줘"
-```
-
-### 보안
-```
-"보안 준수 분석기를 실행해줘"
-"멀웨어 감지 이벤트가 있는지 확인해줘"
-```
-
-### 인프라 관리
-```
-"등록된 모든 관리 서버와 프록시 상태를 알려줘"
-"새로운 VMware vCenter 서버를 추가해줘"
-```
-
----
-
-## 📄 라이선스
-
-이 프로젝트는 [Apache License 2.0](LICENSE)를 따릅니다
-
-https://www.apache.org/licenses/LICENSE-2.0.txt
-
-> Veeam® 및 Veeam Backup & Replication®은 Veeam Software Group GmbH의 등록 상표입니다. 이 프로젝트는 Veeam과 공식적으로 제휴되거나 보증되지 않습니다.
+> Veeam® 및 Veeam Backup & Replication은 Veeam Software의 상표입니다. 이 프로젝트는 Veeam과 제휴하거나 Veeam의 보증을 받지 않았습니다.

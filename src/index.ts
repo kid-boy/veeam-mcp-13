@@ -1,12 +1,10 @@
+#!/usr/bin/env node
 /**
  * Entry point: Veeam VBR MCP Server
  *
- * Supports two transport modes:
- *   1. stdio            - for Claude Desktop / Cursor (default)
- *   2. streamable-http  - for Dify, cloud AI agents (replaces deprecated SSE mode)
- *
- * The "streamable-http" mode implements the MCP 2025-03-26 Streamable HTTP spec,
- * which is the current standard required by Dify and modern MCP clients.
+ * Supports both standard MCP transports:
+ *   1. stdio            - the client starts this process (default)
+ *   2. streamable-http  - standalone server for remote clients
  *
  * Environment variables:
  *   MCP_TRANSPORT_MODE  = "stdio" (default) | "streamable-http"
@@ -22,29 +20,26 @@
  *   VEEAM_TLS_INSECURE  = "true" disables certificate checks for Veeam only (lab use)
  */
 
-import { loadHttpConfig } from "./config.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { loadHttpConfig, loadTransportMode } from "./config.js";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createHttpApp } from "./httpServer.js";
 import { createMcpServer } from "./server.js";
 import { getVeeamClient } from "./veeamClient.js";
 
-const MODE = (process.env.MCP_TRANSPORT_MODE ?? "stdio").toLowerCase();
-
 // ─────────────────────────────────────────────
 // stdio mode
 // ─────────────────────────────────────────────
-async function startStdio(): Promise<void> {
-  console.error("[MCP] Starting in stdio mode...");
-  const server = createMcpServer();
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+function startStdio(): void {
+  serveStdio(createMcpServer, {
+    onerror: (error) => console.error("[MCP] stdio error:", error.message),
+  });
   console.error("[MCP] stdio ready.");
 }
 
 // ─────────────────────────────────────────────
-// Streamable HTTP mode (MCP 2025-03-26 spec)
+// Streamable HTTP mode
 // ─────────────────────────────────────────────
-async function startStreamableHTTP(): Promise<void> {
+function startStreamableHTTP(): void {
   const config = loadHttpConfig();
   const app = createHttpApp(config);
 
@@ -62,16 +57,15 @@ async function startStreamableHTTP(): Promise<void> {
 // ─────────────────────────────────────────────
 // Entry point
 // ─────────────────────────────────────────────
-(async () => {
-  try {
-    getVeeamClient(); // Fail at startup on an insecure or invalid Veeam configuration
-    if (MODE === "stdio") {
-      await startStdio();
-    } else {
-      await startStreamableHTTP();
-    }
-  } catch (error) {
-    console.error("[MCP] Fatal startup error:", error);
-    process.exit(1);
+try {
+  const mode = loadTransportMode();
+  getVeeamClient(); // Fail at startup on an insecure or invalid Veeam configuration
+  if (mode === "stdio") {
+    startStdio();
+  } else {
+    startStreamableHTTP();
   }
-})();
+} catch (error) {
+  console.error("[MCP] Fatal startup error:", error instanceof Error ? error.message : error);
+  process.exit(1);
+}

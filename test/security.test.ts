@@ -93,7 +93,7 @@ test("path() encodes values", () => {
 });
 
 test("GET is refused and malformed JSON does not leak a stack trace", async () => {
-  const headers = { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" };
+  const headers = { authorization: `Bearer ${TOKEN}`, "content-type": "application/json", accept: "application/json, text/event-stream" };
   assert.equal((await fetch(`${base}/mcp`, { headers })).status, 405);
 
   const res = await fetch(`${base}/mcp`, { method: "POST", headers, body: "{bad" });

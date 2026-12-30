@@ -1,7 +1,7 @@
 {
   "name": "veeam-mcp-self",
-  "version": "1.0.0",
-  "description": "",
+  "version": "2.1.0",
+  "description": "MCP server for the Veeam Backup & Replication v13 REST API",
   "main": "build/index.js",
   "scripts": {
     "build": "tsc",
@@ -9,25 +9,39 @@
     "dev": "tsx src/index.ts",
     "test": "tsx --test test/*.test.ts"
   },
-  "keywords": [],
+  "keywords": [
+    "mcp",
+    "modelcontextprotocol",
+    "veeam",
+    "backup"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "@types/cors": "^2.8.19",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "axios": "^1.15.1",
-    "body-parser": "^2.2.2",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "zod": "^4.3.6"
+    "express": "^5.2.1"
   },
   "devDependencies": {
-    "@types/body-parser": "^1.19.6",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^25.6.0",
     "tsx": "^4.23.18",
     "typescript": "^6.0.3"
+  },
+  "bin": {
+    "veeam-mcp": "build/index.js"
+  },
+  "files": [
+    "build",
+    ".env.example"
+  ],
+  "engines": {
+    "node": ">=20"
   }
 }

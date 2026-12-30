@@ -89,9 +89,4 @@ export const allTools: ToolDefinition[] = [
   ...automationTools,
 ];
 
-// Build a lookup map for fast handler dispatch
-export const toolHandlerMap = new Map<string, ToolDefinition["handler"]>(
-  allTools.map((t) => [t.name, t.handler])
-);
-
-console.error(`[MCP] Loaded ${allTools.length} tools from ${new Set(allTools.map(t => t.name)).size} unique names.`);
+console.error(`[MCP] Loaded ${allTools.length} tools.`);

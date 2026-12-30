@@ -11,14 +11,14 @@ export interface VeeamClientConfig {
 export interface ToolDefinition {
   name: string;
   description: string;
-  inputSchema: object;
+  inputSchema: { type: "object"; properties?: Record<string, object>; required?: string[] };
   handler: (args: Record<string, unknown>) => Promise<ToolResult>;
 }
 
-export interface ToolResult {
+export type ToolResult = {
   content: Array<{ type: "text"; text: string }>;
   isError?: boolean;
-}
+};
 
 export type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
