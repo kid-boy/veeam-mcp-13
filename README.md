@@ -19,7 +19,7 @@ swagger.json 기준 **39개 태그, 404개 API Operations** 중 의미 있는 **
 - [설치 및 빌드](#-설치-및-빌드)
 - [환경 변수 설정](#-환경-변수-설정)
 - [실행 방법 - stdio 모드](#-실행-방법---stdio-모드)
-- [실행 방법 - Streamable HTTP 모드 (Dify 연동)](#-실행-방법---streamable-http-모드-dify-연동)
+- [실행 방법 - Streamable HTTP 모드](#-실행-방법---streamable-http-모드)
 - [지원되는 도구 카테고리](#-지원되는-도구-카테고리-총-328-tools)
 - [프로젝트 구조](#-프로젝트-구조)
 - [프롬프트 활용 예시](#-프롬프트-활용-예시)
@@ -30,8 +30,8 @@ swagger.json 기준 **39개 태그, 404개 API Operations** 중 의미 있는 **
 ## 🌟 주요 기능
 
 - **328개 MCP Tools**: Veeam REST API의 거의 모든 기능 포괄
-- **듀얼 전송 모드**: `stdio` (Claude Desktop/Cursor) + `streamable-http` (Dify/원격 에이전트)
-- **MCP 2025-03-26 최신 스펙 준수**: Streamable HTTP 전송 방식 구현 (Dify 완전 호환)
+- **듀얼 전송 모드**: `stdio` (Claude Desktop/Cursor) + `streamable-http` (원격 에이전트)
+- **MCP 2025-03-26 최신 스펙 준수**: Streamable HTTP 전송 방식 구현
 - **스마트 OAuth2 인증**: 자동 토큰 발급, 만료 전 갱신, 401 시 자동 재인증
 - **완전 모듈화**: 13개 파일로 기능별 분리 → 유지보수 및 확장 용이
 - **Stateful/Stateless 선택**: 세션 상태 유지(기본) 또는 상태 비저장 모드 선택 가능
@@ -113,7 +113,7 @@ VEEAM_CA_CERT=/path/to/veeam-ca.pem
 
 # ─── MCP 전송 모드 ───────────────────────────────────────
 # stdio            : Claude Desktop, Cursor 등 로컬 AI 클라이언트용
-# streamable-http  : Dify, 원격 AI 에이전트용 (MCP 2025-03-26 스펙)
+# streamable-http  : 원격 AI 에이전트용 (MCP 2025-03-26 스펙)
 MCP_TRANSPORT_MODE=streamable-http
 
 # ─── HTTP 포트 (streamable-http 모드 전용) ───────────────
@@ -145,7 +145,7 @@ MCP_AUTH_TOKEN=<32자 이상의 임의 문자열>
 - **네트워크**: `MCP_HTTP_HOST`를 `0.0.0.0`으로 변경하는 경우 방화벽으로 접속 IP를 제한하세요. 이 서버는 평문 HTTP로 동작하므로, 신뢰할 수 없는 구간에서는 앞단에 TLS 리버스 프록시를 두세요.
 - **인증서**: `VEEAM_CA_CERT`를 사용할 때 `VEEAM_SERVER`는 인증서에 등록된 이름과 일치해야 합니다.
 
-> **기존 버전에서 업그레이드하는 경우**: HTTP 모드는 `MCP_AUTH_TOKEN` 설정이 필수이며, 기본 바인드 주소가 `0.0.0.0`에서 `127.0.0.1`로 변경되었습니다. 원격 Dify에서 접속하려면 `MCP_HTTP_HOST`를 지정하고 Dify에 `Authorization` 헤더를 등록하세요. `NODE_TLS_REJECT_UNAUTHORIZED=0`은 계속 동작하지만 프로세스 전체의 검증을 끄므로 `VEEAM_CA_CERT`로 전환을 권장합니다.
+> **기존 버전에서 업그레이드하는 경우**: HTTP 모드는 `MCP_AUTH_TOKEN` 설정이 필수이며, 기본 바인드 주소가 `0.0.0.0`에서 `127.0.0.1`로 변경되었습니다. 원격에서 접속하려면 `MCP_HTTP_HOST`를 지정하고 클라이언트에 `Authorization` 헤더를 등록하세요. `NODE_TLS_REJECT_UNAUTHORIZED=0`은 계속 동작하지만 프로세스 전체의 검증을 끄므로 `VEEAM_CA_CERT`로 전환을 권장합니다.
 
 ---
 
@@ -214,10 +214,10 @@ npx @modelcontextprotocol/inspector node build/index.js
 
 ---
 
-## 🌐 실행 방법 - Streamable HTTP 모드 (Dify 연동)
+## 🌐 실행 방법 - Streamable HTTP 모드
 
 > **⚠️ 중요**: 기존 구버전 `HTTP+SSE` 방식(`/sse`, `/messages` 분리 엔드포인트)은 **MCP 2024-11-05 기준 Deprecated**되었습니다.  
-> Dify 및 최신 MCP 클라이언트는 **MCP 2025-03-26 Streamable HTTP** 스펙을 사용합니다.  
+> 최신 MCP 클라이언트는 **MCP 2025-03-26 Streamable HTTP** 스펙을 사용합니다.  
 > 이 서버는 최신 스펙을 완전히 구현한 **단일 `/mcp` 엔드포인트**를 제공합니다.
 
 ### 서버 실행
@@ -251,19 +251,6 @@ $env:MCP_TRANSPORT_MODE="streamable-http"; npm run dev
 |--------|------|------|------|
 | `POST` | `/mcp` | `Authorization: Bearer <토큰>`, `Content-Type: application/json` | 메인 JSON-RPC 채널 (초기화 + 도구 호출) |
 | `GET` | `/health` | - | 서버 상태 및 가동 확인 |
-
-### Dify에서 연동하기
-
-1. Dify **도구 관리** → **MCP 서버 추가** 클릭
-2. MCP 서버 URL 입력:
-   ```
-   http://<your-server-ip>:3000/mcp
-   ```
-3. **Custom headers**에 `Authorization` / `Bearer <MCP_AUTH_TOKEN>` 추가
-4. **저장** 후 도구 목록에서 Veeam 도구 확인
-
-> **Docker 환경 주의사항**: Dify와 이 서버가 모두 Docker로 실행 중이라면,  
-> `localhost` 대신 **Docker 네트워크 내 호스트 IP** 또는 컨테이너 이름을 사용하세요.
 
 ### Claude Desktop에서 Streamable HTTP 모드 연동
 
@@ -300,9 +287,8 @@ curl http://localhost:3000/health
 | **MCP 스펙** | 최신 (stdio는 스펙 무관) | MCP 2025-03-26 Streamable HTTP |
 | **네트워크** | 로컬 전용 | 원격 접속 가능 |
 | **다중 클라이언트** | 1:1 (한 클라이언트만) | N:M (여러 클라이언트 동시) |
-| **Dify 연동** | ❌ 불가 | ✅ 가능 (`/mcp` URL 입력) |
 | **설정 난이도** | 쉬움 (JSON 설정만) | 서버 실행 + URL 지정 |
-| **적합한 상황** | 개인 PC Claude Desktop/Cursor | Dify, 팀 공유, 원격 배포 |
+| **적합한 상황** | 개인 PC Claude Desktop/Cursor | 팀 공유, 원격 배포 |
 | **환경변수** | `MCP_TRANSPORT_MODE=stdio` (기본값) | `MCP_TRANSPORT_MODE=streamable-http` |
 
 ---

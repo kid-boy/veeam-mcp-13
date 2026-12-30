@@ -26,8 +26,8 @@ export function createHttpApp(config: Pick<HttpConfig, "authToken" | "allowedOri
     res.json({ status: "ok" });
   });
 
-  // Browsers always send Origin on cross-site POSTs. Server-side clients such as
-  // Dify do not, so a missing header is fine and an unlisted one is rejected.
+  // Browsers always send Origin on cross-site POSTs. Server-side clients
+  // do not, so a missing header is fine and an unlisted one is rejected.
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
     if (origin !== undefined && !config.allowedOrigins.includes(origin)) {

@@ -3,10 +3,10 @@
  *
  * Supports two transport modes:
  *   1. stdio            - for Claude Desktop / Cursor (default)
- *   2. streamable-http  - for Dify, cloud AI agents (replaces deprecated SSE mode)
+ *   2. streamable-http  - for remote AI agents (replaces deprecated SSE mode)
  *
  * The "streamable-http" mode implements the MCP 2025-03-26 Streamable HTTP spec,
- * which is the current standard required by Dify and modern MCP clients.
+ * which is the current standard used by modern MCP clients.
  *
  * Environment variables:
  *   MCP_TRANSPORT_MODE  = "stdio" (default) | "streamable-http"
