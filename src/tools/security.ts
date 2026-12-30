@@ -2,7 +2,7 @@
  * Tools: Security & Compliance, Malware Detection, Users & Roles, Global Exclusions
  */
 import { getVeeamClient } from "../veeamClient.js";
-import { ok, err, toErrMsg, ToolDefinition } from "../types/index.js";
+import { ok, err, path, toErrMsg, ToolDefinition } from "../types/index.js";
 
 const api = () => getVeeamClient().api;
 
@@ -47,13 +47,13 @@ export const securityTools: ToolDefinition[] = [
     name: "SuppressBestPracticesComplianceAlert",
     description: "Suppress a specific Security & Compliance Analyzer best practice alert.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().post(`/securityAnalyzer/bestPractices/${args.id}/suppress`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/securityAnalyzer/bestPractices/${args.id}/suppress`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ResetBestPracticesComplianceStatus",
     description: "Reset the status of a specific Security & Compliance Analyzer best practice check.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().post(`/securityAnalyzer/bestPractices/${args.id}/reset`)).data ?? "Reset."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/securityAnalyzer/bestPractices/${args.id}/reset`)).data ?? "Reset."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetAllAuthorizationEvents",
@@ -65,7 +65,7 @@ export const securityTools: ToolDefinition[] = [
     name: "GetAuthorizationEvent",
     description: "Get a specific authorization event by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/authorization/events/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/authorization/events/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];
 
@@ -86,13 +86,13 @@ export const malwareDetectionTools: ToolDefinition[] = [
     name: "GetSuspiciousActivityEvent",
     description: "Get a specific malware event by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/security/malwareEvents/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/security/malwareEvents/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetScanSessionLog",
     description: "Get logs for a SureBackup scan task session.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, skip: { type: "number" }, limit: { type: "number" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/security/malwareEvents/${args.id}/logs`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/security/malwareEvents/${args.id}/logs`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "MarkBackupObjectsAsClean",
@@ -131,37 +131,37 @@ export const usersAndRolesTools: ToolDefinition[] = [
     name: "GetUser",
     description: "Get a specific user or group by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/security/users/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/security/users/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteUser",
     description: "Remove a user or group from Veeam Backup & Replication.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/security/users/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/security/users/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetUserRoles",
     description: "Get roles assigned to a specific user or group.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/security/users/${args.id}/roles`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/security/users/${args.id}/roles`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateUserRoles",
     description: "Edit roles assigned to a user or group.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/security/users/${args.id}/roles`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/security/users/${args.id}/roles`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ChangeServiceAccountMode",
     description: "Change service account mode for a user.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().post(`/security/users/${args.id}/changeServiceAccountMode`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/security/users/${args.id}/changeServiceAccountMode`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ResetUserMfa",
     description: "Reset MFA for a specific user.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().post(`/security/users/${args.id}/resetMFA`)).data ?? "MFA reset."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/security/users/${args.id}/resetMFA`)).data ?? "MFA reset."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ViewAllUserRoles",
@@ -173,13 +173,13 @@ export const usersAndRolesTools: ToolDefinition[] = [
     name: "ViewUserRole",
     description: "Get details of a specific role by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/security/roles/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/security/roles/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ViewUserRolePermissions",
     description: "Get permissions associated with a specific role.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/security/roles/${args.id}/permissions`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/security/roles/${args.id}/permissions`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ViewUsersSettings",
@@ -212,18 +212,18 @@ export const globalExclusionTools: ToolDefinition[] = [
     name: "GetGlobalVMExclusion",
     description: "Get a specific global VM exclusion by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/globalExclusions/vm/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/globalExclusions/vm/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteGlobalVMExclusion",
     description: "Remove a VM from the global exclusion list.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/globalExclusions/vm/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/globalExclusions/vm/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateGlobalVMExclusionNote",
     description: "Edit the note for a global VM exclusion.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/globalExclusions/vm/${args.id}/note`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/globalExclusions/vm/${args.id}/note`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];

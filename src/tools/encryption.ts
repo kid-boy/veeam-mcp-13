@@ -2,7 +2,7 @@
  * Tools: Encryption & KMS Servers
  */
 import { getVeeamClient } from "../veeamClient.js";
-import { ok, err, toErrMsg, ToolDefinition } from "../types/index.js";
+import { ok, err, path, toErrMsg, ToolDefinition } from "../types/index.js";
 
 const api = () => getVeeamClient().api;
 
@@ -23,31 +23,31 @@ export const encryptionTools: ToolDefinition[] = [
     name: "GetEncryptionPassword",
     description: "Get a specific encryption password by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/encryptionPasswords/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/encryptionPasswords/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateEncryptionPassword",
     description: "Edit the hint of an encryption password.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/encryptionPasswords/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/encryptionPasswords/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteEncryptionPassword",
     description: "Remove an encryption password.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/encryptionPasswords/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/encryptionPasswords/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ChangeEncryptionPassword",
     description: "Change an encryption password value.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().post(`/encryptionPasswords/${args.id}/changepassword`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/encryptionPasswords/${args.id}/changepassword`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "VerifyEncryptionPassword",
     description: "Verify that an encryption password is correct.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().post(`/encryptionPasswords/${args.id}/verify`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/encryptionPasswords/${args.id}/verify`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   // KMS Servers
   {
@@ -66,24 +66,24 @@ export const encryptionTools: ToolDefinition[] = [
     name: "GetKMSServer",
     description: "Get a specific KMS server by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/kmsServers/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/kmsServers/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateKMSServer",
     description: "Edit a KMS server configuration.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/kmsServers/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/kmsServers/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteKMSServer",
     description: "Remove a KMS server.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/kmsServers/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/kmsServers/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "ChangeKMServerCertificate",
     description: "Change the certificate for a KMS server.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().post(`/kmsServers/${args.id}/changeCertificate`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/kmsServers/${args.id}/changeCertificate`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];

@@ -2,7 +2,7 @@
  * Tools: General Options, Traffic Rules, Configuration Backup, Connection, Deployment
  */
 import { getVeeamClient } from "../veeamClient.js";
-import { ok, err, toErrMsg, ToolDefinition } from "../types/index.js";
+import { ok, err, path, toErrMsg, ToolDefinition } from "../types/index.js";
 
 const api = () => getVeeamClient().api;
 
@@ -83,19 +83,19 @@ export const generalOptionTools: ToolDefinition[] = [
     name: "GetDatastoreLatencySettings",
     description: "Get latency settings for a specific datastore.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/generalOptions/storageLatency/datastores/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/generalOptions/storageLatency/datastores/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateDatastoreLatencySettings",
     description: "Edit latency settings for a specific datastore.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/generalOptions/storageLatency/datastores/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/generalOptions/storageLatency/datastores/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteDatastoreLatencySettings",
     description: "Remove latency settings for a specific datastore.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/generalOptions/storageLatency/datastores/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/generalOptions/storageLatency/datastores/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];
 
@@ -155,6 +155,6 @@ export const deploymentTools: ToolDefinition[] = [
     name: "DownloadDeploymentKit",
     description: "Download a generated deployment kit package.",
     inputSchema: { type: "object", properties: { taskId: { type: "string" } }, required: ["taskId"] },
-    handler: async (args) => { try { return ok(`Download URL: ${getVeeamClient().api.defaults.baseURL}/deployment/${args.taskId}/downloadKit (requires direct HTTP access)`); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok(`Download URL: ${getVeeamClient().api.defaults.baseURL}${path`/deployment/${args.taskId}/downloadKit`} (requires direct HTTP access)`); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];

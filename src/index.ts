@@ -11,25 +11,24 @@
  * Environment variables:
  *   MCP_TRANSPORT_MODE  = "stdio" (default) | "streamable-http"
  *   MCP_HTTP_PORT       = HTTP listen port (default: 3000)
+ *   MCP_HTTP_HOST       = HTTP bind address (default: 127.0.0.1)
+ *   MCP_AUTH_TOKEN      = bearer token, required in streamable-http mode (32+ chars)
+ *   MCP_ALLOWED_ORIGINS = comma-separated browser origins (default: none)
  *   VEEAM_SERVER        = https://<hostname | IP>
  *   VEEAM_PORT          = 9419
  *   VEEAM_USERNAME      = admin username
  *   VEEAM_PASSWORD      = admin password
- *   NODE_TLS_REJECT_UNAUTHORIZED = 0  (for self-signed certificates)
+ *   VEEAM_CA_CERT       = path to a PEM file to trust (for self-signed certificates)
+ *   VEEAM_TLS_INSECURE  = "true" disables certificate checks for Veeam only (lab use)
  */
 
-import * as dotenv from "dotenv";
-dotenv.config();
-
-import { randomUUID } from "node:crypto";
+import { loadHttpConfig } from "./config.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import express, { Request, Response } from "express";
-import cors from "cors";
+import { createHttpApp } from "./httpServer.js";
 import { createMcpServer } from "./server.js";
+import { getVeeamClient } from "./veeamClient.js";
 
 const MODE = (process.env.MCP_TRANSPORT_MODE ?? "stdio").toLowerCase();
-const HTTP_PORT = parseInt(process.env.MCP_HTTP_PORT ?? "3000", 10);
 
 // ─────────────────────────────────────────────
 // stdio mode
@@ -46,57 +45,17 @@ async function startStdio(): Promise<void> {
 // Streamable HTTP mode (MCP 2025-03-26 spec)
 // ─────────────────────────────────────────────
 async function startStreamableHTTP(): Promise<void> {
-  console.error(`[MCP] Starting Streamable HTTP mode on port ${HTTP_PORT} (stateless multi-client)...`);
+  const config = loadHttpConfig();
+  const app = createHttpApp(config);
 
-  const app = express();
-  
-  // Enable CORS
-  app.use(cors({
-    origin: "*",
-    methods: ["GET", "POST", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "mcp-session-id", "Last-Event-ID", "mcp-protocol-version"],
-    exposedHeaders: ["mcp-session-id", "mcp-protocol-version"]
-  }));
-  
-  app.use(express.json());
-
-  // ----------------------------------------------------------------------
-  // STATELESS MODE (Required for multiple clients like Dify)
-  // Every request gets a fresh transport + server instantiation.
-  // This prevents "Server already initialized" 400 errors.
-  // ----------------------------------------------------------------------
-  app.all("/mcp", async (req: Request, res: Response) => {
-    const statelessTransport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, // Enforce stateless behavior
-    });
-    const server = createMcpServer();
-    await server.connect(statelessTransport);
-    
-    // Process single request and close implicitly
-    await statelessTransport.handleRequest(req, res, req.body);
-  });
-
-  // ── Health check ──
-  app.get("/health", (_req: Request, res: Response) => {
-    res.json({
-      status: "ok",
-      transport: "streamable-http",
-      stateless: true,
-      server: "veeam-vbr-mcp v2.0.0",
-      mcpEndpoint: `http://localhost:${HTTP_PORT}/mcp`,
-    });
-  });
-
-  // ── 404 fallback ──
-  app.use((_req: Request, res: Response) => {
-    res.status(404).json({ error: "Not found. MCP endpoint is /mcp (GET/POST)" });
-  });
-
-  app.listen(HTTP_PORT, "0.0.0.0", () => {
-    console.error(`[MCP] Streamable HTTP server listening on http://0.0.0.0:${HTTP_PORT}`);
-    console.error(`[MCP]   MCP endpoint : /mcp`);
+  const httpServer = app.listen(config.port, config.host, () => {
+    console.error(`[MCP] Streamable HTTP server listening on http://${config.host}:${config.port}`);
+    console.error(`[MCP]   MCP endpoint : /mcp (Authorization: Bearer <MCP_AUTH_TOKEN>)`);
     console.error(`[MCP]   Health       : /health`);
-    console.error(`[MCP] → Configure Dify with URL: http://<your-host>:${HTTP_PORT}/mcp`);
+  });
+  httpServer.on("error", (error) => {
+    console.error("[MCP] HTTP server error:", error.message);
+    process.exit(1);
   });
 }
 
@@ -105,6 +64,7 @@ async function startStreamableHTTP(): Promise<void> {
 // ─────────────────────────────────────────────
 (async () => {
   try {
+    getVeeamClient(); // Fail at startup on an insecure or invalid Veeam configuration
     if (MODE === "stdio") {
       await startStdio();
     } else {
