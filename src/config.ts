@@ -2,10 +2,23 @@
  * Loads .env and validates the security-relevant settings.
  * Import this module before anything that reads process.env.
  */
+import { fileURLToPath } from "node:url";
 import * as dotenv from "dotenv";
 
 // quiet: dotenv 17 logs to stdout by default, which corrupts the stdio JSON-RPC stream.
-dotenv.config({ quiet: true });
+// The path is fixed to this project's root: MCP clients start the server from any
+// directory, and a .env found there must not change where Veeam credentials go.
+dotenv.config({ quiet: true, path: fileURLToPath(new URL("../.env", import.meta.url)) });
+
+export type TransportMode = "stdio" | "streamable-http";
+
+export function loadTransportMode(env: NodeJS.ProcessEnv = process.env): TransportMode {
+  const mode = env.MCP_TRANSPORT_MODE?.trim().toLowerCase() || "stdio";
+  if (mode !== "stdio" && mode !== "streamable-http") {
+    throw new Error(`MCP_TRANSPORT_MODE must be "stdio" or "streamable-http", got "${mode}".`);
+  }
+  return mode;
+}
 
 export const MIN_AUTH_TOKEN_LENGTH = 32;
 

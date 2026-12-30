@@ -1,11 +1,15 @@
 /**
- * Streamable HTTP transport (MCP 2025-03-26), stateless.
+ * Streamable HTTP transport, stateless.
+ *
+ * Serves MCP 2026-07-28 and, from the same endpoint, clients that still use the
+ * 2025 revisions (initialize handshake).
  *
  * Every tool runs with the Veeam account from the environment, so anyone who can
  * call /mcp has that account's rights. All requests must carry the bearer token.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import express, { Express, NextFunction, Request, Response } from "express";
 import cors from "cors";
 import type { HttpConfig } from "./config.js";
@@ -40,8 +44,7 @@ export function createHttpApp(config: Pick<HttpConfig, "authToken" | "allowedOri
   app.use(cors({
     origin: config.allowedOrigins,
     methods: ["POST", "OPTIONS"],
-    allowedHeaders: ["Authorization", "Content-Type", "mcp-session-id", "Last-Event-ID", "mcp-protocol-version"],
-    exposedHeaders: ["mcp-session-id", "mcp-protocol-version"],
+    allowedHeaders: ["Authorization", "Content-Type", "Mcp-Protocol-Version", "Mcp-Method", "Mcp-Name"],
   }));
 
   // Authenticate before parsing the body.
@@ -57,25 +60,13 @@ export function createHttpApp(config: Pick<HttpConfig, "authToken" | "allowedOri
     next();
   });
 
-  // Stateless: every request gets its own transport + server, so several clients
-  // can connect without "Server already initialized" errors.
-  app.post("/mcp", express.json(), async (req: Request, res: Response) => {
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    const server = createMcpServer();
-    res.on("close", () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
+  // Every request gets its own server instance, so any number of clients can connect.
+  // GET and DELETE belong to sessions, which this server does not have: answered with 405.
+  const handler = createMcpHandler(createMcpServer, {
+    onerror: (error) => console.error("[MCP] Request error:", error.message),
   });
-
-  // There is no session to stream from or delete. Accepting GET would leave an
-  // idle SSE connection open for every caller.
-  app.all("/mcp", (_req: Request, res: Response) => {
-    res.setHeader("Allow", "POST");
-    rpcError(res, 405, -32000, "Method not allowed.");
-  });
+  const nodeHandler = toNodeHandler(handler);
+  app.all("/mcp", (req: Request, res: Response) => nodeHandler(req, res));
 
   // ── 404 fallback ──
   app.use((_req: Request, res: Response) => {
@@ -88,9 +79,8 @@ export function createHttpApp(config: Pick<HttpConfig, "authToken" | "allowedOri
       next(error);
       return;
     }
-    const status = error?.status >= 400 && error?.status < 500 ? error.status : 500;
-    if (status === 500) console.error("[MCP] Request failed:", error?.message ?? error);
-    rpcError(res, status, status === 500 ? -32603 : -32700, status === 500 ? "Internal server error." : "Invalid request body.");
+    console.error("[MCP] Request failed:", error?.message ?? error);
+    rpcError(res, 500, -32603, "Internal server error.");
   });
 
   return app;
