@@ -2,7 +2,7 @@
  * Tools: Inventory Browser, Cloud Browser
  */
 import { getVeeamClient } from "../veeamClient.js";
-import { ok, err, toErrMsg, ToolDefinition } from "../types/index.js";
+import { ok, err, path, toErrMsg, ToolDefinition } from "../types/index.js";
 
 const api = () => getVeeamClient().api;
 
@@ -17,13 +17,13 @@ export const inventoryBrowserTools: ToolDefinition[] = [
     name: "GetVmwareHostObject",
     description: "Get VMware vSphere server objects (data centers, clusters, VMs, etc.) by server name.",
     inputSchema: { type: "object", properties: { name: { type: "string" }, skip: { type: "number" }, limit: { type: "number" }, hierarchyRootId: { type: "string" }, objectIdFilter: { type: "string" } }, required: ["name"] },
-    handler: async (args) => { try { return ok((await api().get(`/inventory/vmware/hosts/${args.name}`, { params: { skip: args.skip, limit: args.limit, hierarchyRootId: args.hierarchyRootId, objectIdFilter: args.objectIdFilter } })).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/inventory/vmware/hosts/${args.name}`, { params: { skip: args.skip, limit: args.limit, hierarchyRootId: args.hierarchyRootId, objectIdFilter: args.objectIdFilter } })).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "RescanInventoryObjects",
     description: "Rescan inventory objects on a specific host.",
     inputSchema: { type: "object", properties: { hostname: { type: "string" }, body: { type: "object" } }, required: ["hostname"] },
-    handler: async (args) => { try { return ok((await api().post(`/inventory/${args.hostname}/rescan`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/inventory/${args.hostname}/rescan`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetAllInventoryHosts",
@@ -35,7 +35,7 @@ export const inventoryBrowserTools: ToolDefinition[] = [
     name: "GetInventoryObjects",
     description: "Get inventory objects (VMs, containers) for a specific host.",
     inputSchema: { type: "object", properties: { hostname: { type: "string" }, body: { type: "object" } }, required: ["hostname"] },
-    handler: async (args) => { try { return ok((await api().post(`/inventory/${args.hostname}`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/inventory/${args.hostname}`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetAllInventoryPGs",
@@ -47,7 +47,7 @@ export const inventoryBrowserTools: ToolDefinition[] = [
     name: "GetInventoryForPG",
     description: "Get inventory objects for a specific protection group.",
     inputSchema: { type: "object", properties: { protectionGroupId: { type: "string" }, body: { type: "object" } }, required: ["protectionGroupId"] },
-    handler: async (args) => { try { return ok((await api().post(`/inventory/physical/${args.protectionGroupId}`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/inventory/physical/${args.protectionGroupId}`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetAllUnstructuredDataServers",
@@ -65,19 +65,19 @@ export const inventoryBrowserTools: ToolDefinition[] = [
     name: "GetUnstructuredDataServer",
     description: "Get a specific unstructured data source by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/inventory/unstructuredDataServers/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/inventory/unstructuredDataServers/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateUnstructuredDataServers",
     description: "Edit an unstructured data source.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/inventory/unstructuredDataServers/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/inventory/unstructuredDataServers/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteUnstructuredDataServers",
     description: "Remove an unstructured data source.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/inventory/unstructuredDataServers/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/inventory/unstructuredDataServers/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetAllEntraIDTenants",
@@ -95,25 +95,25 @@ export const inventoryBrowserTools: ToolDefinition[] = [
     name: "GetEntraIDTenants",
     description: "Get a specific Microsoft Entra ID tenant by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/inventory/entraId/tenants/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/inventory/entraId/tenants/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateEntraIDTenants",
     description: "Edit a Microsoft Entra ID tenant.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, body: { type: "object" } }, required: ["id", "body"] },
-    handler: async (args) => { try { return ok((await api().put(`/inventory/entraId/tenants/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().put(path`/inventory/entraId/tenants/${args.id}`, args.body)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "DeleteEntraIDTenants",
     description: "Remove a Microsoft Entra ID tenant.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().delete(`/inventory/entraId/tenants/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().delete(path`/inventory/entraId/tenants/${args.id}`)).data ?? "Deleted."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetADDomainObject",
     description: "Get Active Directory objects from a specific domain.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, skip: { type: "number" }, limit: { type: "number" }, nameFilter: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/inventory/activeDirectory/domains/${args.id}`, { params: { skip: args.skip, limit: args.limit, nameFilter: args.nameFilter } })).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/inventory/activeDirectory/domains/${args.id}`, { params: { skip: args.skip, limit: args.limit, nameFilter: args.nameFilter } })).data); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];
 
@@ -146,6 +146,6 @@ export const cloudBrowserTools: ToolDefinition[] = [
     name: "BrowseCloudVaultEntity",
     description: "Browse the contents of a Veeam Data Cloud Vault.",
     inputSchema: { type: "object", properties: { vaultId: { type: "string" }, body: { type: "object" } }, required: ["vaultId"] },
-    handler: async (args) => { try { return ok((await api().post(`/cloudBrowser/${args.vaultId}`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/cloudBrowser/${args.vaultId}`, args.body ?? {})).data); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];

@@ -67,7 +67,7 @@ swagger.json 기준 **39개 태그, 404개 API Operations** 중 의미 있는 **
 | 패키지 | 버전 | 용도 |
 |--------|------|------|
 | `typescript` | ^6.0.3 | TypeScript 컴파일러 |
-| `tsx` | ^4.21.0 | TypeScript 직접 실행 (개발 모드) |
+| `tsx` | ^4.23.18 | TypeScript 직접 실행 (개발 모드) |
 | `@types/node` | ^25.6.0 | Node.js 타입 정의 |
 | `@types/express` | ^5.0.6 | Express 타입 정의 |
 | `@types/body-parser` | ^1.19.6 | body-parser 타입 정의 |
@@ -108,8 +108,8 @@ VEEAM_USERNAME=Administrator
 VEEAM_PASSWORD=YourPasswordHere
 
 # ─── TLS 설정 ────────────────────────────────────────────
-# Veeam 서버가 자체 서명 인증서를 사용하는 경우 0으로 설정
-NODE_TLS_REJECT_UNAUTHORIZED=0
+# 자체 서명 인증서를 사용하는 경우 PEM 파일 경로 지정
+VEEAM_CA_CERT=/path/to/veeam-ca.pem
 
 # ─── MCP 전송 모드 ───────────────────────────────────────
 # stdio            : Claude Desktop, Cursor 등 로컬 AI 클라이언트용
@@ -118,6 +118,8 @@ MCP_TRANSPORT_MODE=streamable-http
 
 # ─── HTTP 포트 (streamable-http 모드 전용) ───────────────
 MCP_HTTP_PORT=3000
+MCP_HTTP_HOST=127.0.0.1
+MCP_AUTH_TOKEN=<32자 이상의 임의 문자열>
 ```
 
 | 변수 | 필수 | 기본값 | 설명 |
@@ -126,9 +128,24 @@ MCP_HTTP_PORT=3000
 | `VEEAM_PORT` | - | `9419` | REST API 포트 |
 | `VEEAM_USERNAME` | ✅ | - | Veeam 관리자 계정 |
 | `VEEAM_PASSWORD` | ✅ | - | Veeam 관리자 비밀번호 |
-| `NODE_TLS_REJECT_UNAUTHORIZED` | - | `1` | `0`=자체 서명 인증서 허용 |
+| `VEEAM_CA_CERT` | - | - | 신뢰할 인증서(PEM) 경로. 자체 서명 인증서 사용 시 지정 |
+| `VEEAM_TLS_INSECURE` | - | `false` | `true`=Veeam 연결의 인증서 검증 생략 (랩 환경 전용) |
 | `MCP_TRANSPORT_MODE` | - | `stdio` | `stdio` 또는 `streamable-http` |
 | `MCP_HTTP_PORT` | - | `3000` | HTTP 모드 포트 |
+| `MCP_HTTP_HOST` | - | `127.0.0.1` | HTTP 모드 바인드 주소. 원격 접속이 필요할 때만 변경 |
+| `MCP_AUTH_TOKEN` | HTTP 모드 ✅ | - | `/mcp` 호출용 Bearer 토큰 (32자 이상). 없으면 HTTP 모드가 시작되지 않음 |
+| `MCP_ALLOWED_ORIGINS` | - | - | 허용할 브라우저 Origin 목록 (쉼표 구분, `*` 불가) |
+
+### 보안 설정
+
+이 서버의 모든 도구는 `VEEAM_USERNAME` 계정의 권한으로 실행됩니다. `/mcp`를 호출할 수 있는 사용자는 해당 계정과 같은 권한을 갖습니다.
+
+- **토큰 생성**: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+- **계정 권한**: 관리자 계정 대신 필요한 역할만 부여한 전용 계정 사용을 권장합니다.
+- **네트워크**: `MCP_HTTP_HOST`를 `0.0.0.0`으로 변경하는 경우 방화벽으로 접속 IP를 제한하세요. 이 서버는 평문 HTTP로 동작하므로, 신뢰할 수 없는 구간에서는 앞단에 TLS 리버스 프록시를 두세요.
+- **인증서**: `VEEAM_CA_CERT`를 사용할 때 `VEEAM_SERVER`는 인증서에 등록된 이름과 일치해야 합니다.
+
+> **기존 버전에서 업그레이드하는 경우**: HTTP 모드는 `MCP_AUTH_TOKEN` 설정이 필수이며, 기본 바인드 주소가 `0.0.0.0`에서 `127.0.0.1`로 변경되었습니다. 원격 Dify에서 접속하려면 `MCP_HTTP_HOST`를 지정하고 Dify에 `Authorization` 헤더를 등록하세요. `NODE_TLS_REJECT_UNAUTHORIZED=0`은 계속 동작하지만 프로세스 전체의 검증을 끄므로 `VEEAM_CA_CERT`로 전환을 권장합니다.
 
 ---
 
@@ -153,7 +170,7 @@ MCP_HTTP_PORT=3000
         "VEEAM_PORT": "9419",
         "VEEAM_USERNAME": "Administrator",
         "VEEAM_PASSWORD": "YourPassword",
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "VEEAM_CA_CERT": "E:\\certs\\veeam-ca.pem"
       }
     }
   }
@@ -177,7 +194,7 @@ MCP_HTTP_PORT=3000
         "VEEAM_PORT": "9419",
         "VEEAM_USERNAME": "Administrator",
         "VEEAM_PASSWORD": "YourPassword",
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "VEEAM_CA_CERT": "E:\\certs\\veeam-ca.pem"
       }
     }
   }
@@ -210,7 +227,7 @@ npx @modelcontextprotocol/inspector node build/index.js
 npm start
 
 # 방법 2: 환경변수 인라인 지정 (Linux/Mac)
-MCP_TRANSPORT_MODE=streamable-http MCP_HTTP_PORT=3000 npm start
+MCP_AUTH_TOKEN=<토큰> MCP_TRANSPORT_MODE=streamable-http MCP_HTTP_PORT=3000 npm start
 
 # 방법 3: PowerShell (Windows)
 $env:MCP_TRANSPORT_MODE="streamable-http"; $env:MCP_HTTP_PORT="3000"; npm start
@@ -223,18 +240,16 @@ $env:MCP_TRANSPORT_MODE="streamable-http"; npm run dev
 
 ```
 [MCP] Loaded 328 tools from 328 unique names.
-[MCP] Starting Streamable HTTP mode on port 3000 (stateless multi-client)...
-[MCP] Streamable HTTP server listening on http://0.0.0.0:3000
-[MCP]   MCP endpoint : /mcp
+[MCP] Streamable HTTP server listening on http://127.0.0.1:3000
+[MCP]   MCP endpoint : /mcp (Authorization: Bearer <MCP_AUTH_TOKEN>)
 [MCP]   Health       : /health
-[MCP] → Configure Dify with URL: http://<your-host>:3000/mcp
 ```
 
 ### HTTP 엔드포인트
 
 | Method | Path | 헤더 | 설명 |
 |--------|------|------|------|
-| `POST` | `/mcp` | `Content-Type: application/json` | 메인 JSON-RPC 채널 (초기화 + 도구 호출) |
+| `POST` | `/mcp` | `Authorization: Bearer <토큰>`, `Content-Type: application/json` | 메인 JSON-RPC 채널 (초기화 + 도구 호출) |
 | `GET` | `/health` | - | 서버 상태 및 가동 확인 |
 
 ### Dify에서 연동하기
@@ -244,7 +259,8 @@ $env:MCP_TRANSPORT_MODE="streamable-http"; npm run dev
    ```
    http://<your-server-ip>:3000/mcp
    ```
-3. **저장** 후 도구 목록에서 Veeam 도구 확인
+3. **Custom headers**에 `Authorization` / `Bearer <MCP_AUTH_TOKEN>` 추가
+4. **저장** 후 도구 목록에서 Veeam 도구 확인
 
 > **Docker 환경 주의사항**: Dify와 이 서버가 모두 Docker로 실행 중이라면,  
 > `localhost` 대신 **Docker 네트워크 내 호스트 IP** 또는 컨테이너 이름을 사용하세요.
@@ -255,7 +271,8 @@ $env:MCP_TRANSPORT_MODE="streamable-http"; npm run dev
 {
   "mcpServers": {
     "veeam-vbr-remote": {
-      "url": "http://192.168.1.200:3000/mcp"
+      "url": "http://192.168.1.200:3000/mcp",
+      "headers": { "Authorization": "Bearer <MCP_AUTH_TOKEN>" }
     }
   }
 }
@@ -269,14 +286,7 @@ curl http://localhost:3000/health
 
 응답:
 ```json
-{
-  "status": "ok",
-  "transport": "streamable-http",
-  "stateless": false,
-  "activeSessions": 1,
-  "server": "veeam-vbr-mcp v2.0.0",
-  "mcpEndpoint": "http://localhost:3000/mcp"
-}
+{ "status": "ok" }
 ```
 
 ---
@@ -286,7 +296,7 @@ curl http://localhost:3000/health
 | 항목 | stdio 모드 | Streamable HTTP 모드 |
 |------|-----------|---------------------|
 | **실행 주체** | AI 클라이언트가 자식 프로세스로 실행 | 독립 서버로 미리 실행 |
-| **통신 방식** | stdin/stdout (표준 입출력) | HTTP POST/GET/DELETE `/mcp` |
+| **통신 방식** | stdin/stdout (표준 입출력) | HTTP POST `/mcp` |
 | **MCP 스펙** | 최신 (stdio는 스펙 무관) | MCP 2025-03-26 Streamable HTTP |
 | **네트워크** | 로컬 전용 | 원격 접속 가능 |
 | **다중 클라이언트** | 1:1 (한 클라이언트만) | N:M (여러 클라이언트 동시) |
@@ -323,6 +333,8 @@ curl http://localhost:3000/health
 veeam-mcp-self/
 ├── src/
 │   ├── index.ts              # 진입점 (stdio / Streamable HTTP 모드 분기)
+│   ├── config.ts             # 환경변수 로드 및 보안 설정 검증
+│   ├── httpServer.ts         # HTTP 전송 (인증, Origin 검사)
 │   ├── server.ts             # McpServer 인스턴스 + 동적 Tool 등록
 │   ├── veeamClient.ts        # Axios 클라이언트 + OAuth2 자동 갱신
 │   ├── types/

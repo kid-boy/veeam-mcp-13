@@ -4,22 +4,39 @@
  */
 
 import axios, { AxiosInstance, AxiosRequestConfig } from "axios";
-import * as dotenv from "dotenv";
+import { readFileSync } from "node:fs";
+import { Agent } from "node:https";
+import { loadVeeamBaseUrl } from "./config.js";
 
-dotenv.config();
+/**
+ * TLS settings for Veeam connections only. NODE_TLS_REJECT_UNAUTHORIZED=0 still
+ * works but disables verification for the whole process, so it is discouraged.
+ */
+function createHttpsAgent(): Agent {
+  if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+    console.error("[MCP] WARNING: NODE_TLS_REJECT_UNAUTHORIZED=0 disables TLS verification. Use VEEAM_CA_CERT instead.");
+  }
+  if (process.env.VEEAM_TLS_INSECURE?.toLowerCase() === "true") {
+    console.error("[MCP] WARNING: VEEAM_TLS_INSECURE=true. The Veeam server certificate is not verified.");
+    return new Agent({ rejectUnauthorized: false });
+  }
+  const caPath = process.env.VEEAM_CA_CERT?.trim();
+  // An explicit CA is a request to verify, so it overrides NODE_TLS_REJECT_UNAUTHORIZED=0.
+  return caPath ? new Agent({ ca: readFileSync(caPath), rejectUnauthorized: true }) : new Agent();
+}
 
 export class VeeamClient {
   private readonly client: AxiosInstance;
   private readonly baseAuthUrl: string;
+  private readonly httpsAgent: Agent;
   private accessToken: string | null = null;
   private tokenExpiry: number = 0;
   private isAuthenticating: boolean = false;
   private authPromise: Promise<void> | null = null;
 
   constructor() {
-    const host = (process.env.VEEAM_SERVER ?? "https://localhost").replace(/\/$/, "");
-    const port = process.env.VEEAM_PORT ?? "9419";
-    const baseURL = `${host}:${port}`;
+    const baseURL = loadVeeamBaseUrl();
+    this.httpsAgent = createHttpsAgent();
 
     this.baseAuthUrl = baseURL;
 
@@ -29,7 +46,7 @@ export class VeeamClient {
         "x-api-version": "1.3-rev1",
         "Content-Type": "application/json",
       },
-      // Allow self-signed certs (controlled by NODE_TLS_REJECT_UNAUTHORIZED)
+      httpsAgent: this.httpsAgent,
     });
 
     // Request interceptor: inject Bearer token
@@ -94,6 +111,7 @@ export class VeeamClient {
     params.append("password", password);
 
     const response = await axios.post(`${this.baseAuthUrl}/api/oauth2/token`, params, {
+      httpsAgent: this.httpsAgent,
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         "x-api-version": "1.3-rev1",
@@ -112,6 +130,7 @@ export class VeeamClient {
         `${this.baseAuthUrl}/api/oauth2/logout`,
         {},
         {
+          httpsAgent: this.httpsAgent,
           headers: {
             Authorization: `Bearer ${this.accessToken}`,
             "x-api-version": "1.3-rev1",

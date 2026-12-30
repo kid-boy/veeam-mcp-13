@@ -2,7 +2,7 @@
  * Tools: Sessions & Task Sessions
  */
 import { getVeeamClient } from "../veeamClient.js";
-import { ok, err, toErrMsg, ToolDefinition } from "../types/index.js";
+import { ok, err, path, toErrMsg, ToolDefinition } from "../types/index.js";
 
 const api = () => getVeeamClient().api;
 
@@ -29,25 +29,25 @@ export const sessionTools: ToolDefinition[] = [
     name: "GetSession",
     description: "Get details for a specific session by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/sessions/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/sessions/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetSessionLogs",
     description: "Get the log entries for a specific session.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, skip: { type: "number" }, limit: { type: "number" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/sessions/${args.id}/logs`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/sessions/${args.id}/logs`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "StopSession",
     description: "Stop a running session.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().post(`/sessions/${args.id}/stop`)).data ?? "Stop requested."); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/sessions/${args.id}/stop`)).data ?? "Stop requested."); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetSessionTaskSessionsWithFiltering",
     description: "Get task sessions for a specific session.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, skip: { type: "number" }, limit: { type: "number" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/sessions/${args.id}/taskSessions`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/sessions/${args.id}/taskSessions`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetAllTaskSessions",
@@ -59,12 +59,12 @@ export const sessionTools: ToolDefinition[] = [
     name: "GetTaskSession",
     description: "Get a specific task session by ID.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/taskSessions/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/taskSessions/${args.id}`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetTaskSessionLogs",
     description: "Get the log entries for a specific task session.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, skip: { type: "number" }, limit: { type: "number" } }, required: ["id"] },
-    handler: async (args) => { try { return ok((await api().get(`/taskSessions/${args.id}/logs`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().get(path`/taskSessions/${args.id}/logs`, { params: { skip: args.skip, limit: args.limit } })).data); } catch (e) { return err(toErrMsg(e)); } },
   },
 ];

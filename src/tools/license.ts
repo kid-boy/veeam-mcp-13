@@ -3,7 +3,7 @@
  * 16 operations covering VBR license install, remove, renew, instance/socket/capacity management.
  */
 import { getVeeamClient } from "../veeamClient.js";
-import { ok, err, toErrMsg, ToolDefinition } from "../types/index.js";
+import { ok, err, path, toErrMsg, ToolDefinition } from "../types/index.js";
 
 const api = () => getVeeamClient().api;
 
@@ -48,7 +48,7 @@ export const licenseTools: ToolDefinition[] = [
     name: "RevokeSocketLicense",
     description: "Revoke a socket license from a specific host.",
     inputSchema: { type: "object", properties: { hostId: { type: "string", description: "Host ID." } }, required: ["hostId"] },
-    handler: async (args) => { try { return ok((await api().post(`/license/sockets/${args.hostId}/revoke`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/license/sockets/${args.hostId}/revoke`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetLicensedInstances",
@@ -60,19 +60,19 @@ export const licenseTools: ToolDefinition[] = [
     name: "AssignInstanceLicense",
     description: "Assign an instance license to a workload.",
     inputSchema: { type: "object", properties: { instanceId: { type: "string" } }, required: ["instanceId"] },
-    handler: async (args) => { try { return ok((await api().post(`/license/instances/${args.instanceId}/assign`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/license/instances/${args.instanceId}/assign`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "RevokeInstanceLicense",
     description: "Revoke an instance license from a workload.",
     inputSchema: { type: "object", properties: { instanceId: { type: "string" } }, required: ["instanceId"] },
-    handler: async (args) => { try { return ok((await api().post(`/license/instances/${args.instanceId}/revoke`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/license/instances/${args.instanceId}/revoke`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "RemoveInstanceLicense",
     description: "Remove an instance license record.",
     inputSchema: { type: "object", properties: { instanceId: { type: "string" } }, required: ["instanceId"] },
-    handler: async (args) => { try { return ok((await api().post(`/license/instances/${args.instanceId}/remove`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/license/instances/${args.instanceId}/remove`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "GetLicensedCapacity",
@@ -84,7 +84,7 @@ export const licenseTools: ToolDefinition[] = [
     name: "RevokeCapacityLicense",
     description: "Revoke a capacity license from an unstructured data workload.",
     inputSchema: { type: "object", properties: { instanceId: { type: "string" } }, required: ["instanceId"] },
-    handler: async (args) => { try { return ok((await api().post(`/license/capacity/${args.instanceId}/revoke`)).data); } catch (e) { return err(toErrMsg(e)); } },
+    handler: async (args) => { try { return ok((await api().post(path`/license/capacity/${args.instanceId}/revoke`)).data); } catch (e) { return err(toErrMsg(e)); } },
   },
   {
     name: "UpdateLicense",

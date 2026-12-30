@@ -48,3 +48,23 @@ export function toErrMsg(e: unknown): string {
   }
   return String(e);
 }
+
+/**
+ * Tagged template that builds a REST path from untrusted tool arguments.
+ *
+ * Every interpolated value is confined to a single path segment. Without this,
+ * an ID such as "../credentials?x=" is normalised by the URL parser and reaches
+ * a different API endpoint than the one the tool is meant to call.
+ */
+export function path(strings: TemplateStringsArray, ...values: unknown[]): string {
+  return strings.reduce((acc, part, i) => {
+    if (i === 0) return part;
+    const segment = String(values[i - 1] ?? "");
+    // encodeURIComponent leaves dots alone, so "." and ".." need an explicit check.
+    // URL parsers also treat "%2e" as a dot, but the "%" is itself encoded below.
+    if (segment === "" || segment === "." || segment === "..") {
+      throw new Error("Invalid path parameter: value must not be empty, '.' or '..'.");
+    }
+    return acc + encodeURIComponent(segment) + part;
+  }, "");
+}
